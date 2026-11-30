@@ -26,17 +26,25 @@ Capacity and energy are **re-integrated from current and voltage**, so the total
 
 ## Install & run
 
-### Option A: standalone Windows app (no Python on the lab PC)
+### Option A: portable Windows zip (recommended, nothing to install)
 
-Download `DigatronAnalyzer-windows.zip` from the **Actions** tab (artifact of the latest `test-and-build` run) or from **Releases**. Unzip it, then run `DigatronAnalyzer.exe`. Copy the whole folder to the offline PC.
+No installer, no compiler, no admin rights and no internet are needed.
 
-To build it yourself on a Windows PC with Python (internet is needed only for this build step):
+1. Get `DigatronAnalyzer-portable-win64.zip` (from **Releases**, or the `DigatronAnalyzer-portable-win64` artifact of the latest **Actions** run).
+2. Unzip it anywhere: Desktop, USB stick, or network drive.
+3. Double-click **`Digatron Analyzer.bat`**.
 
-```bat
-packaging\build_windows.bat
+To get a batch report, drag export files onto `Analyze to Excel (drop files here).bat`. To update the app later, replace only the `app` folder.
+
+The zip contains the official CPython for Windows (from its NuGet package), the pre-built Windows wheels of the dependencies, and this app. Nothing is compiled. To rebuild it (works from Windows, Linux or macOS):
+
+```bash
+python packaging/make_portable.py      # -> dist/DigatronAnalyzer-portable-win64.zip
 ```
 
-The result is in `dist\DigatronAnalyzer\`.
+### Option A2: single-folder .exe (PyInstaller)
+
+The `windows-exe` CI job, or `packaging\build_windows.bat`, produces `dist\DigatronAnalyzer\DigatronAnalyzer.exe`.
 
 ### Option B: from source
 
@@ -46,7 +54,7 @@ python -m digatron_analyzer            # GUI
 python -m digatron_analyzer file1.xlsx file2.xlsx   # GUI, opening files directly
 ```
 
-On Windows you can double-click `run_windows.bat`. For a fully offline PC, first download the wheels on a connected machine with `pip download -r requirements.txt -d wheels`, then install them on the offline PC with `pip install --no-index --find-links wheels -r requirements.txt`.
+Installing Python from python.org and running `pip install` needs **no compiler**: every dependency ships pre-built Windows wheels. On Windows you can then double-click `run_windows.bat`. For a fully offline PC, first download the wheels on a connected machine with `pip download -r requirements.txt -d wheels`, then install them on the offline PC with `pip install --no-index --find-links wheels -r requirements.txt`.
 
 ### Command line
 

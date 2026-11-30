@@ -23,6 +23,36 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python -c "from PySide6 import QtWidgets; from digatron_analyzer.gui.main_window import MainWindow; app=QtWidgets.QApplication([]); w=MainWindow(); print('ok')"
 
+  windows-portable:
+    # Builds the no-install portable zip and smoke-tests it on a real Windows machine
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python packaging/make_portable.py
+      - name: Smoke test the portable bundle (CLI + GUI import)
+        shell: cmd
+        run: |
+          pip install pandas xlsxwriter numpy
+          python tests/make_sample.py smoke --cycles 2 --split 2
+          set PYTHONPATH=%CD%\dist\DigatronAnalyzer\app
+          set PYTHONNOUSERSITE=1
+          dist\DigatronAnalyzer\python\python.exe -m digatron_analyzer.cli smoke\synthetic_part1.xlsx smoke\synthetic_part2.xlsx -o smoke_report.xlsx || exit /b 1
+          set QT_QPA_PLATFORM=offscreen
+          dist\DigatronAnalyzer\python\python.exe -c "from PySide6 import QtWidgets; from digatron_analyzer.gui.main_window import MainWindow; app=QtWidgets.QApplication([]); w=MainWindow(); w.show(); print('GUI ok')" || exit /b 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DigatronAnalyzer-portable-win64
+          path: dist/DigatronAnalyzer-portable-win64.zip
+      - name: Attach to release (on version tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/DigatronAnalyzer-portable-win64.zip
+
   windows-exe:
     needs: test
     runs-on: windows-latest
