@@ -93,3 +93,9 @@ pip install -r requirements.txt pytest
 pytest -q
 python tests/make_sample.py demo_data --cycles 5 --split 2 --hot-cycle 4   # synthetic demo files
 ```
+
+## License
+
+MIT © 2026 Faissal El Idrissi, see [LICENSE](LICENSE).
+
+The portable Windows bundle redistributes Python (PSF License) and Qt for Python / PySide6 (LGPL-3.0), unmodified, together with pandas, numpy, pyqtgraph, openpyxl, python-calamine and XlsxWriter under their own open-source licenses.

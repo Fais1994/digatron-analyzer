@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Offline desktop app to plot and analyse Digatron battery cycler exports"
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Faissal El Idrissi" }]
 dependencies = [
     "pandas>=2.0",
     "numpy>=1.24",

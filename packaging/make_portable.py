@@ -108,6 +108,7 @@ def main() -> int:
 
     shutil.copytree(os.path.join(ROOT, "digatron_analyzer"), os.path.join(target, "app", "digatron_analyzer"),
                     ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(os.path.join(ROOT, "LICENSE"), os.path.join(target, "LICENSE.txt"))
     for name, text in (("Digatron Analyzer.bat", LAUNCHER), ("Analyze to Excel (drop files here).bat", BATCH),
                        ("README.txt", README)):
         with open(os.path.join(target, name), "w", newline="\r\n") as fh:
