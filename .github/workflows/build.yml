@@ -37,12 +37,15 @@ jobs:
         shell: cmd
         run: |
           pip install pandas xlsxwriter numpy
-          python tests/make_sample.py smoke --cycles 2 --split 2
-          set PYTHONPATH=%CD%\dist\DigatronAnalyzer\app
+          python tests\make_sample.py smoke --cycles 2 --split 2
+          set "SMOKE=%CD%\smoke"
+          cd dist\DigatronAnalyzer
+          set "PYTHONPATH=%CD%\app"
           set PYTHONNOUSERSITE=1
-          dist\DigatronAnalyzer\python\python.exe -m digatron_analyzer.cli smoke\synthetic_part1.xlsx smoke\synthetic_part2.xlsx -o smoke_report.xlsx || exit /b 1
+          python\python.exe -m digatron_analyzer.cli "%SMOKE%\synthetic_part1.xlsx" "%SMOKE%\synthetic_part2.xlsx" -o "%SMOKE%\report.xlsx" || exit /b 1
+          if not exist "%SMOKE%\report.xlsx" exit /b 1
           set QT_QPA_PLATFORM=offscreen
-          dist\DigatronAnalyzer\python\python.exe -c "from PySide6 import QtWidgets; from digatron_analyzer.gui.main_window import MainWindow; app=QtWidgets.QApplication([]); w=MainWindow(); w.show(); print('GUI ok')" || exit /b 1
+          python\python.exe -c "import sys, digatron_analyzer as d; assert 'DigatronAnalyzer' in d.__file__, d.__file__; from PySide6 import QtWidgets; from digatron_analyzer.gui.main_window import MainWindow; from digatron_analyzer.loader import load_files; from digatron_analyzer.analysis import analyse; app=QtWidgets.QApplication([]); w=MainWindow(); w.show(); w.paths=[sys.argv[1]]; w.set_analysis(analyse(load_files(w.paths))); app.processEvents(); print('GUI ok', len(w.analysis.segments), 'steps')" "%SMOKE%\synthetic_part1.xlsx" || exit /b 1
       - uses: actions/upload-artifact@v4
         with:
           name: DigatronAnalyzer-portable-win64

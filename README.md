@@ -5,6 +5,8 @@ It needs no internet, no cloud, and no AI/LLM: everything runs locally with Pyth
 
 ![screenshot](docs/screenshot.png)
 
+*Screenshot: the synthetic demo test in [`examples/`](examples/). Open both `demo_random_cycles_part*.xlsx` files together to try the app. They contain no real measurement data.*
+
 ## Features
 
 - **Loads Digatron Excel exports** (`.xlsx`, also `.csv`), including the metadata block (CellID, program, circuit, note …).
@@ -83,6 +85,7 @@ digatron_analyzer/
   cli.py           batch mode
   gui/             PySide6 + pyqtgraph user interface
 tests/             pytest suite + synthetic Digatron-format data generator
+examples/          fully synthetic demo exports (random cycles, an interrupt, a thermal event)
 packaging/         PyInstaller build for Windows
 ```
 

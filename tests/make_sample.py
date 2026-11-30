@@ -1,6 +1,8 @@
 """Generate synthetic Digatron-format exports (for tests and demos).
+All data is simulated - no real measurement data is used.
 
-    python tests/make_sample.py out_dir [--cycles 3] [--split 2]
+    python tests/make_sample.py out_dir [--cycles 3] [--split 2]          # deterministic test profile
+    python tests/make_sample.py out_dir --random --seed 7 --cycles 6      # randomised demo profile
 """
 from __future__ import annotations
 
@@ -97,6 +99,87 @@ def simulate(cycles: int = 3, dt: float = 1.0, fade: float = 0.01, hot_cycle: in
     return df
 
 
+def simulate_random(cycles: int = 6, seed: int = 0, dt: float = 5.0, interrupt: bool = True,
+                    thermal_event: bool = True) -> pd.DataFrame:
+    """Randomised profile: per cycle random C-rates, rest times and cut-offs,
+    sensor noise, slow capacity fade, an optional mid-discharge interrupt and an
+    optional thermal run-up on one sensor in the last cycle."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    st = dict(t=0.0, soc=0.02, T=25.0, ah_total=0.0)
+    cap0 = rng.uniform(1.8, 3.2)
+    r_ohm = rng.uniform(0.02, 0.05)
+    v_max = float(rng.choice([4.1, 4.15, 4.2]))   # voltage window fixed for the whole test
+    v_min = float(rng.choice([2.8, 3.0, 3.2]))
+    grid = np.linspace(0, 1, 2001)
+    st["soc"] = float(grid[np.argmin(np.abs(ocv(grid) - v_min - 0.05))])   # start near the discharge cut-off
+    int_cycle = int(rng.integers(1, cycles)) if interrupt and cycles > 1 else -1
+    hot_cycle = cycles - 1 if thermal_event else -1
+
+    def emit(mode, mode_id, i, v, step, cycle, set_i, set_v, step_t, ah_step, t2_extra=0.0):
+        ch = 25.0 + 0.3 * np.sin(st["t"] / 5400.0)
+        rows.append(dict(t=st["t"], mode=mode, mode_id=mode_id, I=i + rng.normal(0, 0.002) * (i != 0),
+                         V=v + rng.normal(0, 0.0008), step=step, cycle=cycle,
+                         T1=st["T"] + rng.normal(0, 0.05), T2=st["T"] + 0.4 + t2_extra + rng.normal(0, 0.05),
+                         CH1=ch + rng.normal(0, 0.03), CH2=ch + 0.2 + rng.normal(0, 0.03),
+                         set_i=set_i, set_v=set_v, step_t=step_t, ah_step=ah_step, ah_total=st["ah_total"]))
+
+    def rest(step, cycle, minutes):
+        for k in range(int(minutes * 60 / dt)):
+            emit("OCV", 512, 0.0, ocv(st["soc"]), step, cycle, 0, 0, k * dt, 0.0)
+            st["t"] += dt
+            st["T"] += (25 - st["T"]) * 0.01 * dt / 5
+
+    for cyc in range(cycles):
+        cap = cap0 * (1 - rng.uniform(0.003, 0.012) * cyc)
+        rest(1, cyc, rng.uniform(5, 30))
+        # CC-CV charge
+        i_set = round(rng.uniform(0.3, 0.7) * cap0, 2)
+        i_cut = round(0.05 * cap0, 3)
+        ah, k, i = 0.0, 0, i_set
+        while k < 40000:
+            v = ocv(st["soc"]) + r_ohm * i
+            if v > v_max:
+                i = max((v_max - ocv(st["soc"])) / r_ohm, 0.0)
+                v = v_max
+            if i < i_cut:
+                break
+            emit("Charge", 1, i, v, 2, cyc, i_set, v_max, k * dt, ah)
+            dq = i * dt / 3600
+            st["soc"] += dq / cap
+            ah += dq
+            st["ah_total"] += dq
+            st["T"] += (i ** 2 * r_ohm * 0.05 - (st["T"] - 25) * 0.01) * dt / 5
+            st["t"] += dt
+            k += 1
+        rest(3, cyc, rng.uniform(5, 30))
+        # CC discharge
+        i_dis = round(rng.uniform(0.5, 1.0) * cap0, 2)
+        ah, k, extra = 0.0, 0, 0.0
+        stop_at = rng.uniform(0.2, 0.4) * cap if cyc == int_cycle else None
+        while k < 40000:
+            v = ocv(st["soc"]) - r_ohm * i_dis
+            if v < v_min:
+                break
+            if stop_at is not None and -ah >= stop_at:
+                for j in range(int(rng.uniform(60, 300) / dt)):   # circuit interrupted
+                    emit("Interrupt", 16, 0.0, ocv(st["soc"]), 4, cyc, 0, 0, j * dt, ah)
+                    st["t"] += dt
+                stop_at = None
+            if cyc == hot_cycle and -ah > 0.5 * cap:
+                extra += 0.12 * dt / 5   # simulated sensor/thermal run-up on T2
+            emit("Discharge", 2, -i_dis, v, 4, cyc, -i_dis, v_min, k * dt, ah, extra)
+            dq = -i_dis * dt / 3600
+            st["soc"] += dq / cap
+            ah += dq
+            st["ah_total"] += dq
+            st["T"] += (i_dis ** 2 * r_ohm * 0.05 - (st["T"] - 25) * 0.01) * dt / 5
+            st["t"] += dt
+            k += 1
+    rest(5, cycles - 1, 15)
+    return pd.DataFrame(rows)
+
+
 def to_digatron(df: pd.DataFrame, start="2026-01-05T08:00:00Z", cell="SYNTH_CELL_1") -> pd.DataFrame:
     t0 = pd.Timestamp(start)
     ts = (t0 + pd.to_timedelta(df["t"], unit="s")).dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
@@ -120,8 +203,8 @@ def to_digatron(df: pd.DataFrame, start="2026-01-05T08:00:00Z", cell="SYNTH_CELL
     out["AhTotal"] = df["ah_total"]
     out["SetCurrent"] = df["set_i"]
     out["SetVoltage"] = df["set_v"]
-    out["ChamberTemperature1"] = 25.0
-    out["ChamberTemperature2"] = 25.2
+    out["ChamberTemperature1"] = df["CH1"].round(2) if "CH1" in df else 25.0
+    out["ChamberTemperature2"] = df["CH2"].round(2) if "CH2" in df else 25.2
     return out, cell
 
 
@@ -132,16 +215,18 @@ def write_xlsx(path: str, data: pd.DataFrame, cell: str) -> None:
         data.to_excel(xw, sheet_name="CircuitFormation", index=False, startrow=3)
 
 
-def make(out_dir: str, cycles: int = 3, split: int = 2, overlap: int = 50, hot_cycle: int | None = None) -> list[str]:
+def make(out_dir: str, cycles: int = 3, split: int = 2, overlap: int = 50, hot_cycle: int | None = None,
+         random: bool = False, seed: int = 0, name: str = "synthetic") -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
-    data, cell = to_digatron(simulate(cycles, hot_cycle=hot_cycle))
+    sim = simulate_random(cycles, seed=seed) if random else simulate(cycles, hot_cycle=hot_cycle)
+    data, cell = to_digatron(sim, cell="DEMO_CELL_RANDOM" if random else "SYNTH_CELL_1")
     n = len(data)
     bounds = np.linspace(0, n, split + 1).astype(int)
     paths = []
     for k in range(split):
         a = max(0, bounds[k] - (overlap if k else 0))
         part = data.iloc[a:bounds[k + 1]]
-        p = os.path.join(out_dir, f"synthetic_part{k + 1}.xlsx")
+        p = os.path.join(out_dir, f"{name}_part{k + 1}.xlsx" if split > 1 else f"{name}.xlsx")
         write_xlsx(p, part, cell)
         paths.append(p)
     return paths
@@ -153,5 +238,9 @@ if __name__ == "__main__":
     ap.add_argument("--cycles", type=int, default=3)
     ap.add_argument("--split", type=int, default=2)
     ap.add_argument("--hot-cycle", type=int, default=None)
+    ap.add_argument("--random", action="store_true", help="randomised cycles (demo data)")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--name", default="synthetic")
     a = ap.parse_args()
-    print("\n".join(make(a.out_dir, a.cycles, a.split, hot_cycle=a.hot_cycle)))
+    print("\n".join(make(a.out_dir, a.cycles, a.split, hot_cycle=a.hot_cycle,
+                         random=a.random, seed=a.seed, name=a.name)))

@@ -12,7 +12,17 @@ from .loader import load_files
 from .report import export_excel
 
 
+def _utf8_console() -> None:
+    """Windows consoles default to cp1252, which cannot print °/Ω; never crash on output."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_console()
     p = argparse.ArgumentParser(description="Analyse Digatron export files offline (no GUI).")
     p.add_argument("files", nargs="+", help="Excel/CSV export(s) of ONE test; several files are merged in time order")
     p.add_argument("-o", "--output", help="Excel report to write")

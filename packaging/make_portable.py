@@ -32,6 +32,7 @@ REM Portable launcher - no installation needed. Keep this file next to the "pyth
 cd /d "%~dp0"
 set "PYTHONPATH=%~dp0app"
 set "PYTHONNOUSERSITE=1"
+set "PYTHONUTF8=1"
 start "" "%~dp0python\pythonw.exe" -m digatron_analyzer %*
 """
 BATCH = r"""@echo off
@@ -39,6 +40,7 @@ REM Drag one or more Digatron export files onto this file to get an Excel report
 cd /d "%~dp0"
 set "PYTHONPATH=%~dp0app"
 set "PYTHONNOUSERSITE=1"
+set "PYTHONUTF8=1"
 if "%~1"=="" (
   echo Drag and drop Digatron .xlsx/.csv file^(s^) of ONE test onto this .bat file.
   pause
