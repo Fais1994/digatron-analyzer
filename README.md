@@ -40,15 +40,7 @@ Get the files from the **[Releases page](https://github.com/Fais1994/digatron-an
 
 The files are not code-signed. If SmartScreen warns about them, click **More info → Run anyway**.
 
-Every release is built by GitHub Actions and tested by running the actual executables on Windows. To publish a new release, push a version tag:
-
-```bash
-git tag v0.2.0
-```
-
-```bash
-git push origin v0.2.0
-```
+Every release is built by GitHub Actions and tested by running the actual executables on Windows. To publish a new release, open **Releases → Draft a new release** on GitHub, type a new tag such as `v0.2.0`, and click **Publish release**. About 5 minutes later the workflow attaches the `.exe` and zips. Pushing a `v*` tag from git does the same.
 
 To rebuild the portable zip yourself, run `python packaging/make_portable.py` (it works from Windows, Linux or macOS). For the `.exe`, run `packaging\build_windows.bat` on Windows.
 
