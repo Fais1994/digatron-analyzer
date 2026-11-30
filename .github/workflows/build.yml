@@ -64,11 +64,11 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt pyinstaller
       - name: Build single-file exe
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name DigatronAnalyzer --exclude-module pyqtgraph.examples --exclude-module matplotlib --exclude-module tkinter packaging/launcher.py
+        run: pyinstaller --noconfirm --paths . --clean --onefile --windowed --name DigatronAnalyzer --exclude-module pyqtgraph.examples --exclude-module matplotlib --exclude-module tkinter packaging/launcher.py
       - name: Build folder version (faster start-up)
-        run: pyinstaller --noconfirm --windowed --name DigatronAnalyzer --distpath dist-folder --exclude-module pyqtgraph.examples --exclude-module matplotlib --exclude-module tkinter packaging/launcher.py
+        run: pyinstaller --noconfirm --paths . --windowed --name DigatronAnalyzer --distpath dist-folder --exclude-module pyqtgraph.examples --exclude-module matplotlib --exclude-module tkinter packaging/launcher.py
       - name: Build console variant (test only, shows errors in the log)
-        run: pyinstaller --noconfirm --onefile --console --name DigatronAnalyzerConsole --distpath dist-console --exclude-module pyqtgraph.examples --exclude-module matplotlib --exclude-module tkinter packaging/launcher.py
+        run: pyinstaller --noconfirm --paths . --onefile --console --name DigatronAnalyzerConsole --distpath dist-console --exclude-module pyqtgraph.examples --exclude-module matplotlib --exclude-module tkinter packaging/launcher.py
       - name: Self-test the built executables on Windows
         shell: pwsh
         env:
@@ -82,13 +82,20 @@ jobs:
                  -RedirectStandardOutput "stdout_$name.txt" -RedirectStandardError "stderr_$name.txt"
             if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; Write-Host "::error::$name timed out" }
             Write-Host "--- $name (exit $($p.ExitCode))"
-            foreach ($f in @($log, "stdout_$name.txt", "stderr_$name.txt")) { if (Test-Path $f) { Get-Content $f } }
-            return ($p.HasExited -and $p.ExitCode -eq 0 -and (Test-Path $log) -and ((Get-Content $log -Raw) -match "self-test OK"))
+            foreach ($f in @($log, "stdout_$name.txt", "stderr_$name.txt")) {
+              if (Test-Path $f) { Get-Content $f | ForEach-Object { Write-Host "  $_" } }
+            }
+            $passed = [bool]($p.HasExited -and $p.ExitCode -eq 0 -and (Test-Path $log) -and ((Get-Content $log -Raw) -match "self-test OK"))
+            Write-Host "--- $name passed: $passed"
+            return $passed
           }
           $ok1 = Test-Exe "dist-console\DigatronAnalyzerConsole.exe" "console"
           $ok2 = Test-Exe "dist\DigatronAnalyzer.exe" "onefile"
           $ok3 = Test-Exe "dist-folder\DigatronAnalyzer\DigatronAnalyzer.exe" "folder"
-          if (-not ($ok1 -and $ok2 -and $ok3)) { exit 1 }
+          $size = (Get-Item "dist\DigatronAnalyzer.exe").Length / 1MB
+          Write-Host ("DigatronAnalyzer.exe size: {0:N0} MB" -f $size)
+          if ($size -lt 50) { Write-Host "::error::exe is too small - app code was not bundled"; exit 1 }
+          if (-not ($ok1 -eq $true -and $ok2 -eq $true -and $ok3 -eq $true)) { Write-Host "::error::exe self-test failed"; exit 1 }
       - name: Collect downloads
         run: |
           New-Item -ItemType Directory -Force out | Out-Null

@@ -5,7 +5,7 @@ python -m venv .venv-build || goto :error
 call .venv-build\Scripts\activate.bat
 python -m pip install --upgrade pip
 pip install -r requirements.txt pyinstaller || goto :error
-pyinstaller --noconfirm --clean --onefile --windowed --name DigatronAnalyzer ^
+pyinstaller --noconfirm --clean --onefile --windowed --name DigatronAnalyzer --paths . ^
   --exclude-module pyqtgraph.examples ^
   --exclude-module matplotlib --exclude-module tkinter ^
   packaging\launcher.py || goto :error
