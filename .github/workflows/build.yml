@@ -27,6 +27,7 @@ jobs:
     # Builds the no-install portable zip and smoke-tests it on a real Windows machine
     needs: test
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -55,6 +56,7 @@ jobs:
     # Builds DigatronAnalyzer.exe (single file) and a folder version, and runs the real .exe on Windows
     needs: test
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -65,18 +67,28 @@ jobs:
         run: pyinstaller --noconfirm --clean --onefile --windowed --name DigatronAnalyzer --exclude-module pyqtgraph.examples --exclude-module matplotlib --exclude-module tkinter packaging/launcher.py
       - name: Build folder version (faster start-up)
         run: pyinstaller --noconfirm --windowed --name DigatronAnalyzer --distpath dist-folder --exclude-module pyqtgraph.examples --exclude-module matplotlib --exclude-module tkinter packaging/launcher.py
+      - name: Build console variant (test only, shows errors in the log)
+        run: pyinstaller --noconfirm --onefile --console --name DigatronAnalyzerConsole --distpath dist-console --exclude-module pyqtgraph.examples --exclude-module matplotlib --exclude-module tkinter packaging/launcher.py
       - name: Self-test the built executables on Windows
-        shell: cmd
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: |
-          set QT_QPA_PLATFORM=offscreen
-          set "DIGATRON_SELFTEST_LOG=%CD%\selftest_onefile.log"
-          start "" /wait dist\DigatronAnalyzer.exe --self-test examples\demo_random_cycles_part1.xlsx examples\demo_random_cycles_part2.xlsx
-          if errorlevel 1 (type selftest_onefile.log & exit /b 1)
-          type selftest_onefile.log
-          set "DIGATRON_SELFTEST_LOG=%CD%\selftest_folder.log"
-          start "" /wait dist-folder\DigatronAnalyzer\DigatronAnalyzer.exe --self-test examples\demo_random_cycles_part1.xlsx
-          if errorlevel 1 (type selftest_folder.log & exit /b 1)
-          type selftest_folder.log
+          $files = @("examples\demo_random_cycles_part1.xlsx", "examples\demo_random_cycles_part2.xlsx")
+          function Test-Exe($exe, $name) {
+            $log = Join-Path $PWD "selftest_$name.log"
+            $env:DIGATRON_SELFTEST_LOG = $log
+            $p = Start-Process -FilePath $exe -ArgumentList (@("--self-test") + $files) -PassThru -NoNewWindow `
+                 -RedirectStandardOutput "stdout_$name.txt" -RedirectStandardError "stderr_$name.txt"
+            if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; Write-Host "::error::$name timed out" }
+            Write-Host "--- $name (exit $($p.ExitCode))"
+            foreach ($f in @($log, "stdout_$name.txt", "stderr_$name.txt")) { if (Test-Path $f) { Get-Content $f } }
+            return ($p.HasExited -and $p.ExitCode -eq 0 -and (Test-Path $log) -and ((Get-Content $log -Raw) -match "self-test OK"))
+          }
+          $ok1 = Test-Exe "dist-console\DigatronAnalyzerConsole.exe" "console"
+          $ok2 = Test-Exe "dist\DigatronAnalyzer.exe" "onefile"
+          $ok3 = Test-Exe "dist-folder\DigatronAnalyzer\DigatronAnalyzer.exe" "folder"
+          if (-not ($ok1 -and $ok2 -and $ok3)) { exit 1 }
       - name: Collect downloads
         run: |
           New-Item -ItemType Directory -Force out | Out-Null

@@ -40,7 +40,13 @@ def _self_test(files: list[str]) -> int:
     if out:
         with open(out, "w", encoding="utf-8") as fh:
             fh.write(msg + "\n")
-    return code
+    try:
+        sys.stdout.flush()
+    except Exception:  # noqa: BLE001
+        pass
+    # Hard exit: skip Qt/Python teardown so a frozen, windowed build can never
+    # hang on shutdown (e.g. a crash dialog nobody can click on a CI runner).
+    os._exit(code)
 
 
 def main() -> int:
