@@ -28,25 +28,29 @@ Capacity and energy are **re-integrated from current and voltage**, so the total
 
 ## Install & run
 
-### Option A: portable Windows zip (recommended, nothing to install)
+### Option A: download for Windows (nothing to install)
 
-No installer, no compiler, no admin rights and no internet are needed.
+Get the files from the **[Releases page](https://github.com/Fais1994/digatron-analyzer/releases/latest)**. They need 64-bit Windows 10/11 and work fully offline, with no Python, compiler or admin rights.
 
-1. Get `DigatronAnalyzer-portable-win64.zip` (from **Releases**, or the `DigatronAnalyzer-portable-win64` artifact of the latest **Actions** run).
-2. Unzip it anywhere: Desktop, USB stick, or network drive.
-3. Double-click **`Digatron Analyzer.bat`**.
+| File | How to use |
+|---|---|
+| **`DigatronAnalyzer.exe`** | A single file: just double-click it. The first start takes ~10–20 s while it unpacks. |
+| **`DigatronAnalyzer-portable-win64.zip`** | Unzip it and double-click `Digatron Analyzer.bat`. Starts fastest. To get a batch report, drag files onto `Analyze to Excel (drop files here).bat`. |
+| **`DigatronAnalyzer-windows-folder.zip`** | Unzip it and run `DigatronAnalyzer.exe` inside the folder. |
 
-To get a batch report, drag export files onto `Analyze to Excel (drop files here).bat`. To update the app later, replace only the `app` folder.
+The files are not code-signed. If SmartScreen warns about them, click **More info → Run anyway**.
 
-The zip contains the official CPython for Windows (from its NuGet package), the pre-built Windows wheels of the dependencies, and this app. Nothing is compiled. To rebuild it (works from Windows, Linux or macOS):
+Every release is built by GitHub Actions and tested by running the actual executables on Windows. To publish a new release, push a version tag:
 
 ```bash
-python packaging/make_portable.py      # -> dist/DigatronAnalyzer-portable-win64.zip
+git tag v0.2.0
 ```
 
-### Option A2: single-folder .exe (PyInstaller)
+```bash
+git push origin v0.2.0
+```
 
-The `windows-exe` CI job, or `packaging\build_windows.bat`, produces `dist\DigatronAnalyzer\DigatronAnalyzer.exe`.
+To rebuild the portable zip yourself, run `python packaging/make_portable.py` (it works from Windows, Linux or macOS). For the `.exe`, run `packaging\build_windows.bat` on Windows.
 
 ### Option B: from source
 

@@ -50,13 +50,9 @@ jobs:
         with:
           name: DigatronAnalyzer-portable-win64
           path: dist/DigatronAnalyzer-portable-win64.zip
-      - name: Attach to release (on version tags)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/DigatronAnalyzer-portable-win64.zip
 
   windows-exe:
+    # Builds DigatronAnalyzer.exe (single file) and a folder version, and runs the real .exe on Windows
     needs: test
     runs-on: windows-latest
     steps:
@@ -65,14 +61,64 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt pyinstaller
-      - run: pyinstaller --noconfirm --clean --windowed --name DigatronAnalyzer --exclude-module pyqtgraph.examples --exclude-module matplotlib --exclude-module tkinter packaging/launcher.py
-      - run: Compress-Archive -Path dist/DigatronAnalyzer -DestinationPath DigatronAnalyzer-windows.zip
+      - name: Build single-file exe
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name DigatronAnalyzer --exclude-module pyqtgraph.examples --exclude-module matplotlib --exclude-module tkinter packaging/launcher.py
+      - name: Build folder version (faster start-up)
+        run: pyinstaller --noconfirm --windowed --name DigatronAnalyzer --distpath dist-folder --exclude-module pyqtgraph.examples --exclude-module matplotlib --exclude-module tkinter packaging/launcher.py
+      - name: Self-test the built executables on Windows
+        shell: cmd
+        run: |
+          set QT_QPA_PLATFORM=offscreen
+          set "DIGATRON_SELFTEST_LOG=%CD%\selftest_onefile.log"
+          start "" /wait dist\DigatronAnalyzer.exe --self-test examples\demo_random_cycles_part1.xlsx examples\demo_random_cycles_part2.xlsx
+          if errorlevel 1 (type selftest_onefile.log & exit /b 1)
+          type selftest_onefile.log
+          set "DIGATRON_SELFTEST_LOG=%CD%\selftest_folder.log"
+          start "" /wait dist-folder\DigatronAnalyzer\DigatronAnalyzer.exe --self-test examples\demo_random_cycles_part1.xlsx
+          if errorlevel 1 (type selftest_folder.log & exit /b 1)
+          type selftest_folder.log
+      - name: Collect downloads
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item dist/DigatronAnalyzer.exe out/
+          Compress-Archive -Path dist-folder/DigatronAnalyzer -DestinationPath out/DigatronAnalyzer-windows-folder.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: DigatronAnalyzer-windows
-          path: DigatronAnalyzer-windows.zip
-      - name: Attach to release (on version tags)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+          name: DigatronAnalyzer-exe
+          path: out/
+
+  release:
+    # Push a tag like v0.1.0 to publish the Windows downloads on the Releases page
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows-portable, windows-exe]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          files: DigatronAnalyzer-windows.zip
+          path: artifacts
+          merge-multiple: true
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la artifacts
+          cat > notes.md <<'NOTES'
+          ## Downloads (Windows 10/11, 64-bit; no installation, works offline)
+
+          | File | What it is |
+          |---|---|
+          | **DigatronAnalyzer.exe** | Single file: double-click to run. First start takes ~10-20 s while it unpacks. |
+          | **DigatronAnalyzer-portable-win64.zip** | Unzip and double-click `Digatron Analyzer.bat`. Starts fastest; includes drag-and-drop batch report. |
+          | **DigatronAnalyzer-windows-folder.zip** | Unzip and run `DigatronAnalyzer.exe` inside the folder. |
+
+          If Windows SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the files are not code-signed).
+
+          Try it with the synthetic demo files in [`examples/`](https://github.com/${{ github.repository }}/tree/${{ github.ref_name }}/examples).
+          NOTES
+          gh release create "${{ github.ref_name }}" --title "Digatron Analyzer ${{ github.ref_name }}" --notes-file notes.md \
+            artifacts/DigatronAnalyzer.exe \
+            artifacts/DigatronAnalyzer-portable-win64.zip \
+            artifacts/DigatronAnalyzer-windows-folder.zip

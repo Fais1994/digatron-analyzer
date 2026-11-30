@@ -5,12 +5,12 @@ python -m venv .venv-build || goto :error
 call .venv-build\Scripts\activate.bat
 python -m pip install --upgrade pip
 pip install -r requirements.txt pyinstaller || goto :error
-pyinstaller --noconfirm --clean --windowed --name DigatronAnalyzer ^
+pyinstaller --noconfirm --clean --onefile --windowed --name DigatronAnalyzer ^
   --exclude-module pyqtgraph.examples ^
   --exclude-module matplotlib --exclude-module tkinter ^
   packaging\launcher.py || goto :error
 echo.
-echo Done: dist\DigatronAnalyzer\DigatronAnalyzer.exe  (copy the whole folder to the lab PC)
+echo Done: dist\DigatronAnalyzer.exe  (single file - copy it to the lab PC)
 goto :eof
 :error
 echo Build failed.
